@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IntelligenzIT — Ticket Agent</title>
+  <style>
+    :root {
+      --bg: #f3f6fb; --panel: #ffffff; --bubble-ai: #edf3ff;
+      --bubble-user: #dfeafe; --text: #1f2937; --muted: #5f6f86;
+      --approve: #2e8b57; --reject: #d9544f; --chip: #eef2f8;
+      --border: #dfe5ef; --shadow: rgba(15, 23, 42, 0.06);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); height: 100vh;
+      display: flex; flex-direction: column;
+    }
+    header {
+      padding: 12px 20px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 10px;
+      background: rgba(255, 255, 255, 0.8);
+      backdrop-filter: blur(8px);
+    }
+    header h1 { font-size: 15px; margin: 0; font-weight: 700; }
+    header span { color: var(--muted); font-size: 12px; }
+    #chat {
+      flex: 1; overflow-y: auto; padding: 18px 20px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .msg { max-width: 72%; padding: 10px 14px; border-radius: 12px;
+           font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
+    .ai { background: var(--bubble-ai); align-self: flex-start; }
+    .user { background: var(--bubble-user); align-self: flex-end; }
+    .error { background: #ffe8e8; color: #8e2f2f; align-self: center; }
+    .welcome {
+      max-width: 760px; margin: auto; padding: 22px 22px 18px;
+      border: 1px solid var(--border); border-radius: 14px; background: var(--panel);
+      box-shadow: 0 6px 18px var(--shadow);
+    }
+    .welcome h2 { margin: 0 0 8px; font-size: 19px; }
+    .welcome p { color: var(--muted); line-height: 1.5; margin: 8px 0; }
+    .welcome ul { padding-left: 18px; line-height: 1.8; margin: 8px 0; }
+    .examples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .examples button {
+      padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+      background: #f7f9fc; color: var(--text); cursor: pointer;
+    }
+    .demo-note { font-size: 12px; }
+    .card {
+      align-self: flex-start; border: 1px solid var(--border); border-radius: 12px;
+      background: var(--panel); padding: 14px; width: min(640px, 72%);
+      box-shadow: 0 6px 18px var(--shadow);
+    }
+    .card h3 { margin: 0 0 6px; font-size: 14px; }
+    .card .chip {
+      display: inline-block; background: var(--chip); color: var(--muted);
+      font-size: 11px; padding: 2px 8px; border-radius: 6px; margin: 4px 6px 4px 0;
+    }
+    .chip.risk-medium { color: #b67304; }
+    .chip.kind-action { color: #b34038; }
+    .chip.kind-read { color: #2b7a4e; }
+    .chip.risk-low { color: #2b7a4e; }
+    .chip.risk-high { color: #b34038; }
+    .card pre {
+      background: #f6f8fb; border: 1px solid var(--border); padding: 8px 10px; border-radius: 8px;
+      font-size: 12px; overflow-x: auto; margin: 10px 0 0; color: var(--text);
+    }
+    .card .buttons { display: flex; gap: 10px; margin-top: 12px; }
+    .card button {
+      flex: 1; padding: 10px 12px; border: 1px solid transparent; border-radius: 8px; font-size: 13px;
+      font-weight: 600; cursor: pointer; color: #fff;
+    }
+    .approve { background: #2d8b57; }
+    .reject { background: #d75d5d; }
+    button:disabled { opacity: 0.45; cursor: wait; }
+    footer { padding: 12px 20px 14px; border-top: 1px solid var(--border); background: rgba(255, 255, 255, 0.8); }
+    footer form { display: flex; gap: 10px; }
+    footer input {
+      flex: 1; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--panel); color: var(--text); font-size: 14px;
+      box-shadow: inset 0 1px 2px rgba(15,23,42,0.03);
+    }
+    footer input:focus { outline: none; border-color: #b8c8f3; }
+    footer button {
+      padding: 12px 18px; border-radius: 10px; border: 0; font-weight: 600;
+      background: #2f5fff; color: #fff; cursor: pointer; font-size: 14px;
+    }
+    footer button:disabled { opacity: 0.45; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>IntelligenzIT</h1>
+    <span>Ticket agent</span>
+  </header>
+
+  <div id="chat">
+    <section class="welcome" id="welcome">
+      <h2>What can I help with?</h2>
+      <p>I can follow the IT runbooks for the nine registered services to:</p>
+      <ul>
+        <li>Check one service or get a health overview of the whole fleet</li>
+        <li>Investigate latency against the 500 ms SLA using service metrics</li>
+        <li>Triage reported errors using recent diagnostic highlights</li>
+        <li>Investigate outages and propose a restart when the runbook criteria are met</li>
+        <li>Check storage-node-1 and propose disk cleanup when it is safe</li>
+      </ul>
+      <p>Each diagnostic or proposed change pauses for your approval. Requests outside these IT procedures aren’t supported.</p>
+      <div class="examples" aria-label="Example requests">
+        <button type="button" data-prompt="Check the health of payments-api">Check a service</button>
+        <button type="button" data-prompt="How are all services doing?">Check all services</button>
+        <button type="button" data-prompt="Why is auth-service slow today?">Investigate latency</button>
+        <button type="button" data-prompt="Show me recent errors for edge-gateway">Triage errors</button>
+        <button type="button" data-prompt="edge-gateway is down">Investigate an outage</button>
+        <button type="button" data-prompt="storage-node-1 is running out of disk">Check disk space</button>
+      </div>
+      <p class="demo-note">Demo only: tool results are canned examples. No production systems are changed.</p>
+    </section>
+  </div>
+
+  <footer>
+    <form id="composer">
+      <input id="input" placeholder="e.g. check the health of payments-api ..." autocomplete="off" />
+      <button id="send" type="submit">Send</button>
+    </form>
+  </footer>
+
+  <script>
+    const chatBox = document.getElementById("chat");
+    const input = document.getElementById("input");
+    const sendButton = document.getElementById("send");
+    const welcome = document.getElementById("welcome");
+
+    document.querySelectorAll(".examples button").forEach((button) => {
+      button.addEventListener("click", () => {
+        input.value = button.dataset.prompt;
+        input.focus();
+      });
+    });
+
+    // One conversation per browser tab (persists across reloads)
+    let threadId = localStorage.getItem("itt_thread");
+    if (!threadId) {
+      threadId = crypto.randomUUID();
+      localStorage.setItem("itt_thread", threadId);
+    }
+
+    function addMessage(klas, text) {
+      const div = document.createElement("div");
+      div.className = "msg " + klas;
+      div.textContent = klas === "ai" ? text.replace(/\*\*/g, "") : text;
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+      return div;
+    }
+
+    function addError(text) {
+      const div = document.createElement("div");
+      div.className = "msg error";
+      div.textContent = text;
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function setBusy(busy) {
+      sendButton.disabled = busy;
+      input.disabled = busy;
+    }
+
+    async function callApi(path, body) {
+      const typing = addMessage("ai", "...");
+      const response = await fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const text = await response.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = { detail: text || response.statusText };
+      }
+      typing.remove();
+      if (!response.ok) throw new Error(data.detail || response.statusText);
+      return data;
+    }
+
+    function formatArgumentValue(value) {
+      if (typeof value === "string") return value;
+      if (Array.isArray(value)) return value.map((item) => formatArgumentValue(item)).join(", ");
+      if (value && typeof value === "object") {
+        return Object.entries(value)
+          .map(([key, item]) => `${key}: ${formatArgumentValue(item)}`)
+          .join(", ");
+      }
+      return String(value);
+    }
+
+    function renderApprovalCard(plan) {
+      const card = document.createElement("div");
+      card.className = "card";
+      const args = Object.entries(plan.args)
+        .map(([k, v]) => `${k}: ${formatArgumentValue(v)}`)
+        .join("\n");
+      card.innerHTML = `
+        <h3>${plan.title}</h3>
+        <span class="chip">${plan.tool}</span>
+        <span class="chip kind-${plan.kind}">${plan.kind === "action" ? "ACTION — approval required" : "read-only"}</span>
+        <span class="chip risk-${plan.risk}">risk: ${plan.risk}</span>
+        <pre>${args || "(no arguments)"}</pre>
+        <div class="buttons">
+          <button class="approve">Approve</button>
+          <button class="reject">Reject</button>
+        </div>`;
+      const [approveBtn, rejectBtn] = card.querySelectorAll("button");
+      approveBtn.onclick = () => decide("approved", approveBtn, rejectBtn);
+      rejectBtn.onclick = () => decide("rejected", approveBtn, rejectBtn);
+      chatBox.appendChild(card);
+      chatBox.scrollTop = chatBox.scrollHeight;
+      setBusy(true); // no free typing while an approval is pending
+    }
+
+    async function decide(decision, approveBtn, rejectBtn) {
+      approveBtn.disabled = true;
+      rejectBtn.disabled = true;
+      try {
+        const data = await callApi("/approve", { thread_id: threadId, decision });
+        handle(data);
+      } catch (error) {
+        addError("Error: " + error.message);
+        setBusy(false);
+      }
+    }
+
+    function handle(data) {
+      if (data.type === "approval_required") {
+        if (data.reasoning) addMessage("ai", data.reasoning);
+        renderApprovalCard(data.plan);
+      } else {
+        if (data.content) addMessage("ai", data.content);
+        setBusy(false);
+        input.focus();
+      }
+    }
+
+    document.getElementById("composer").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const message = input.value.trim();
+      if (!message || sendButton.disabled) return;
+      welcome.remove();
+      addMessage("user", message);
+      input.value = "";
+      setBusy(true);
+      try {
+        const data = await callApi("/chat", { thread_id: threadId, message });
+        handle(data);
+      } catch (error) {
+        addError("Error: " + error.message);
+        setBusy(false);
+      }
+    });
+  </script>
+</body>
+</html>
